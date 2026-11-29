@@ -7,6 +7,7 @@
   <link rel="icon" type="image/png" href="/icon.png">
   <title>School dashboard · PresenDex</title>
   <link rel="stylesheet" href="/assets/css/styles.css">
+  <script src="/assets/vendor/jsQR.js" defer></script>
   <script src="/assets/js/dashboard.js" defer></script>
 </head>
 <body class="dashboard-page">
@@ -71,6 +72,20 @@
               <button class="button button-primary" type="submit">Save start time</button>
             </form>
             <div id="schedule-list" class="schedule-list"></div>
+          </section>
+          <section class="panel scanner-panel" id="scanner-panel">
+            <div class="section-title-row"><div><p class="eyebrow">QR attendance</p><h3>Scan a student QR</h3></div></div>
+            <p class="small-note">Start the Logitech webcam, then ask the student to hold their QR in front of it. The image stays on this laptop; PresenDex sends only the decoded student code.</p>
+            <div class="scanner-controls">
+              <button id="start-camera" class="button button-primary" type="button">Start camera</button>
+              <button id="stop-camera" class="button button-light" type="button" disabled hidden>Stop camera</button>
+              <label id="camera-choice-group" class="field-group" for="camera-choice" hidden>Camera<select id="camera-choice"></select></label>
+            </div>
+            <div id="scanner-view" class="scanner-view" hidden>
+              <video id="qr-video" playsinline muted aria-label="Live webcam view for QR scanning"></video>
+              <canvas id="qr-canvas" hidden></canvas>
+            </div>
+            <p id="scan-feedback" class="scanner-feedback" role="status" aria-live="polite">Camera is off.</p>
           </section>
           <form id="student-form" class="inline-form">
             <div><label for="student-name">Add a student to this class</label><input id="student-name" minlength="2" maxlength="120" placeholder="Student's name" required></div>
