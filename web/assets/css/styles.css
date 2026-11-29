@@ -158,7 +158,7 @@ input:focus, select:focus { outline: 3px solid #b9e4e9; outline-offset: 1px; bor
 .teacher-roster { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #edf2f3; }
 .teacher-roster h3 { margin: 0 0 .55rem; font-size: .95rem; }
 .teacher-list { display: grid; gap: .45rem; }
-.teacher-roster-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: .8rem; padding: .55rem .65rem; border: 1px solid #e8eff0; border-radius: .65rem; background: #fcfefe; }
+.teacher-roster-row { display: flex; flex-direction: column; align-items: flex-start; gap: .2rem; padding: .65rem .75rem; border: 1px solid #e8eff0; border-radius: .65rem; background: #fcfefe; }
 .teacher-roster-row > * { min-width: 0; overflow-wrap: anywhere; }
 .teacher-roster-row span { color: #71878c; font-size: .82rem; }
 .class-assignment { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(180px, 1.2fr) auto; align-items: center; gap: .7rem; padding: .65rem 0; border-top: 1px solid #edf2f3; }
@@ -244,7 +244,6 @@ input:focus, select:focus { outline: 3px solid #b9e4e9; outline-offset: 1px; bor
   .class-list-panel { grid-column: auto; }
   .workspace-controls { grid-template-columns: 1fr; }
   .daily-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .teacher-roster-row { grid-template-columns: 1fr; gap: .25rem; }
   .schedule-form { grid-template-columns: 1fr; }
   .schedule-rule { align-items: start; flex-direction: column; }
   .workspace-controls > .button { width: 100%; }
