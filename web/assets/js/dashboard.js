@@ -318,7 +318,7 @@ async function startQrScanner() {
       ? 'Camera permission was blocked. Allow camera access in the browser, then try again.'
       : error.name === 'NotFoundError'
         ? 'No camera was found. Check that it is plugged in or connected.'
-        : 'Could not start the webcam. Check that another app is not using it.');
+        : 'Could not start the camera. Check that another app is not using it.');
   }
 }
 
