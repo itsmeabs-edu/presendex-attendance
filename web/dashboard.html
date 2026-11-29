@@ -94,7 +94,19 @@
           </form>
           <div class="management-columns">
             <section><h3>Student list</h3><p class="small-note">Download a QR image for an active student to print, then scan it with the webcam above.</p><div id="student-list" class="student-list"></div></section>
-            <section><div class="section-title-row"><h3>Daily attendance</h3><button class="button button-light button-small" id="load-attendance" type="button">Refresh</button></div><p class="small-note">Choose a status and save. Past dates can be corrected too.</p><div id="attendance-list" class="attendance-list"></div></section>
+            <section><div class="section-title-row"><h3>Daily attendance</h3><button class="button button-light button-small" id="load-attendance" type="button">Refresh</button></div><p class="small-note">Choose a status and save. Past dates can be corrected too.</p>
+              <div class="daily-summary" aria-label="Attendance counts for the selected day">
+                <div class="daily-summary-heading"><strong>Selected day overview</strong><span id="daily-summary-date"></span></div>
+                <div class="daily-summary-grid">
+                  <div class="daily-stat"><span>Present</span><strong id="daily-present-count">0</strong></div>
+                  <div class="daily-stat"><span>Late</span><strong id="daily-late-count">0</strong></div>
+                  <div class="daily-stat"><span>Absent</span><strong id="daily-absent-count">0</strong></div>
+                  <div class="daily-stat"><span>Excused</span><strong id="daily-excused-count">0</strong></div>
+                  <div class="daily-stat"><span>Unmarked</span><strong id="daily-unmarked-count">0</strong></div>
+                  <div class="daily-stat"><span>Total students</span><strong id="daily-total-count">0</strong></div>
+                </div>
+              </div>
+              <div id="attendance-list" class="attendance-list"></div></section>
           </div>
           <section class="panel summary-panel">
             <div class="section-title-row"><div><p class="eyebrow">All recorded days</p><h3>Student attendance overview</h3></div></div>
