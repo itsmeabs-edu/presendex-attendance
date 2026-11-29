@@ -7,10 +7,24 @@ const classEmpty = document.querySelector('#class-empty');
 const csvDownload = document.querySelector('#csv-download');
 const markedDaysSelect = document.querySelector('#marked-days');
 const scheduleForm = document.querySelector('#schedule-form');
+const startCameraButton = document.querySelector('#start-camera');
+const stopCameraButton = document.querySelector('#stop-camera');
+const cameraChoice = document.querySelector('#camera-choice');
+const cameraChoiceGroup = document.querySelector('#camera-choice-group');
+const scannerView = document.querySelector('#scanner-view');
+const scannerVideo = document.querySelector('#qr-video');
+const scannerCanvas = document.querySelector('#qr-canvas');
+const scannerContext = scannerCanvas.getContext('2d', { willReadFrequently: true });
+const scanFeedback = document.querySelector('#scan-feedback');
 
 let currentAccount = null;
 let availableClasses = [];
 let availableTeachers = [];
+let cameraStream = null;
+let scanFrameId = null;
+let scanPending = false;
+let lastFrameAt = 0;
+const recentlyScannedCodes = new Map();
 
 function localDateString() {
   const now = new Date();
@@ -122,6 +136,163 @@ async function loadTeachers() {
 function currentClassId() {
   return Number(classSelect.value) || null;
 }
+
+
+function setScanFeedback(message, kind = '') {
+  scanFeedback.textContent = message;
+  scanFeedback.className = `scanner-feedback ${kind}`.trim();
+}
+
+function stopCameraTracks(stream) {
+  if (stream) stream.getTracks().forEach((track) => track.stop());
+}
+
+function stopQrScanner(message = 'Camera is off.') {
+  if (scanFrameId !== null) cancelAnimationFrame(scanFrameId);
+  scanFrameId = null;
+  stopCameraTracks(cameraStream);
+  cameraStream = null;
+  scannerVideo.srcObject = null;
+  scannerView.hidden = true;
+  startCameraButton.disabled = false;
+  stopCameraButton.disabled = true;
+  stopCameraButton.hidden = true;
+  cameraChoiceGroup.hidden = true;
+  setScanFeedback(message);
+}
+
+async function switchCamera(deviceId) {
+  if (!deviceId || !cameraStream) return;
+  const previousStream = cameraStream;
+  try {
+    const nextStream = await navigator.mediaDevices.getUserMedia({
+      video: { deviceId: { exact: deviceId } },
+      audio: false,
+    });
+    cameraStream = nextStream;
+    scannerVideo.srcObject = nextStream;
+    await scannerVideo.play();
+    stopCameraTracks(previousStream);
+    setScanFeedback('Camera changed. Hold a student QR in front of the lens.');
+  } catch (error) {
+    cameraChoice.value = previousStream.getVideoTracks()[0]?.getSettings().deviceId || '';
+    setScanFeedback('Could not switch cameras. The current camera is still running.', 'error');
+  }
+}
+
+function scanQrFrame(timestamp) {
+  if (!cameraStream) return;
+  scanFrameId = requestAnimationFrame(scanQrFrame);
+  if (scanPending || !scannerVideo.videoWidth || scannerVideo.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
+  if (timestamp - lastFrameAt < 140) return;
+  lastFrameAt = timestamp;
+
+  const scale = Math.min(1, 640 / scannerVideo.videoWidth);
+  const width = Math.max(1, Math.round(scannerVideo.videoWidth * scale));
+  const height = Math.max(1, Math.round(scannerVideo.videoHeight * scale));
+  scannerCanvas.width = width;
+  scannerCanvas.height = height;
+  scannerContext.drawImage(scannerVideo, 0, 0, width, height);
+  const frame = scannerContext.getImageData(0, 0, width, height);
+  const decoded = window.jsQR(frame.data, width, height, { inversionAttempts: 'attemptBoth' });
+  if (!decoded) return;
+
+  const code = decoded.data.trim().toUpperCase();
+  const now = Date.now();
+  for (const [recentCode, scannedAt] of recentlyScannedCodes) {
+    if (now - scannedAt > 8000) recentlyScannedCodes.delete(recentCode);
+  }
+  if (recentlyScannedCodes.has(code)) return;
+  recentlyScannedCodes.set(code, now);
+
+  scanPending = true;
+  handleStudentScan(code).finally(() => {
+    window.setTimeout(() => { scanPending = false; }, 1200);
+  });
+}
+
+async function handleStudentScan(studentCode) {
+  if (!/^[0-9A-F]{12}$/.test(studentCode)) {
+    setScanFeedback('That QR is not a PresenDex student code.', 'error');
+    return;
+  }
+  const classId = currentClassId();
+  if (!classId) {
+    setScanFeedback('Choose a class before scanning.', 'error');
+    return;
+  }
+
+  setScanFeedback('Checking the student…');
+  try {
+    const result = await api(`/api/classes/${classId}/check-in`, {
+      method: 'POST',
+      body: JSON.stringify({ student_code: studentCode }),
+    });
+    attendanceDateInput.value = localDateString();
+    const statusLabel = result.status.charAt(0).toUpperCase() + result.status.slice(1);
+    if (result.already_recorded) {
+      setScanFeedback(`${result.full_name} is already marked ${result.status} today.`, 'notice');
+    } else {
+      setScanFeedback(`${result.full_name} marked ${result.status}.`, result.status);
+    }
+    await Promise.all([loadAttendance(), loadAttendanceSummary(), loadMarkedDays(), loadSchedules()]);
+    updateReportLink();
+    showMessage(`${statusLabel}: ${result.full_name}.`, result.status === 'late' ? 'error' : 'success');
+  } catch (error) {
+    setScanFeedback(error.message, 'error');
+  }
+}
+
+async function startQrScanner() {
+  if (!currentClassId()) {
+    setScanFeedback('Choose a class before starting the camera.', 'error');
+    return;
+  }
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+    setScanFeedback('Camera access needs localhost on this laptop or a secure HTTPS site.', 'error');
+    return;
+  }
+  if (typeof window.jsQR !== 'function') {
+    setScanFeedback('The QR reader did not load. Refresh PresenDex and try again.', 'error');
+    return;
+  }
+
+  startCameraButton.disabled = true;
+  setScanFeedback('Waiting for camera permission…');
+  try {
+    cameraStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    scannerVideo.srcObject = cameraStream;
+    scannerView.hidden = false;
+    await scannerVideo.play();
+
+    const cameras = (await navigator.mediaDevices.enumerateDevices()).filter((device) => device.kind === 'videoinput');
+    const activeId = cameraStream.getVideoTracks()[0]?.getSettings().deviceId || '';
+    cameraChoice.replaceChildren();
+    for (const [index, camera] of cameras.entries()) {
+      addOption(cameraChoice, camera.deviceId, camera.label || `Camera ${index + 1}`);
+    }
+    cameraChoiceGroup.hidden = cameras.length < 2;
+    const preferred = cameras.find((camera) => /logitech/i.test(camera.label)) || cameras.find((camera) => camera.deviceId === activeId);
+    if (preferred) {
+      cameraChoice.value = preferred.deviceId;
+      if (preferred.deviceId && preferred.deviceId !== activeId) await switchCamera(preferred.deviceId);
+    }
+
+    scannerView.hidden = false;
+    stopCameraButton.hidden = false;
+    stopCameraButton.disabled = false;
+    startCameraButton.disabled = true;
+    setScanFeedback('Camera is ready. Hold a student QR in front of it.');
+    scanFrameId = requestAnimationFrame(scanQrFrame);
+  } catch (error) {
+    stopQrScanner(error.name === 'NotAllowedError'
+      ? 'Camera permission was blocked. Allow camera access in the browser, then try again.'
+      : error.name === 'NotFoundError'
+        ? 'No webcam was found. Check that the Logitech camera is plugged in.'
+        : 'Could not start the webcam. Check that another app is not using it.');
+  }
+}
+
 
 function updateReportLink() {
   const classId = currentClassId();
@@ -544,6 +715,10 @@ document.querySelector('#student-form').addEventListener('submit', createStudent
 document.querySelector('#password-form').addEventListener('submit', changePassword);
 document.querySelector('#load-attendance').addEventListener('click', () => loadAttendance().catch((error) => showMessage(error.message, 'error')));
 scheduleForm.addEventListener('submit', saveSchedule);
+startCameraButton.addEventListener('click', startQrScanner);
+stopCameraButton.addEventListener('click', () => stopQrScanner('Camera stopped.'));
+cameraChoice.addEventListener('change', () => switchCamera(cameraChoice.value));
+window.addEventListener('pagehide', () => stopQrScanner());
 document.querySelector('#schedule-scope').addEventListener('change', syncScheduleScopeFields);
 markedDaysSelect.addEventListener('change', () => {
   if (!markedDaysSelect.value) return;
@@ -551,7 +726,10 @@ markedDaysSelect.addEventListener('change', () => {
   loadAttendance().catch((error) => showMessage(error.message, 'error'));
   loadSchedules().catch((error) => showMessage(error.message, 'error'));
 });
-classSelect.addEventListener('change', loadSelectedClass);
+classSelect.addEventListener('change', () => {
+  stopQrScanner();
+  loadSelectedClass();
+});
 attendanceDateInput.addEventListener('change', () => {
   markedDaysSelect.value = [...markedDaysSelect.options].some((option) => option.value === attendanceDateInput.value) ? attendanceDateInput.value : '';
   loadAttendance().catch((error) => showMessage(error.message, 'error'));
