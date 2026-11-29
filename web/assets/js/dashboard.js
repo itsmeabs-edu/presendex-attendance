@@ -615,6 +615,7 @@ async function loadSelectedClass() {
 
 async function createClass(event) {
   event.preventDefault();
+  const form = event.currentTarget;
   const teacherValue = document.querySelector('#class-teacher').value;
   try {
     const schoolClass = await api('/api/classes', {
@@ -624,7 +625,7 @@ async function createClass(event) {
         class_teacher_id: teacherValue ? Number(teacherValue) : null,
       }),
     });
-    event.currentTarget.reset();
+    form.reset();
     availableClasses.push(schoolClass);
     availableClasses.sort((a, b) => a.name.localeCompare(b.name));
     renderClassOptions(schoolClass.id);
@@ -637,6 +638,7 @@ async function createClass(event) {
 
 async function createTeacher(event) {
   event.preventDefault();
+  const form = event.currentTarget;
   try {
     const teacher = await api('/api/teachers', {
       method: 'POST',
@@ -646,7 +648,7 @@ async function createTeacher(event) {
         temporary_password: document.querySelector('#teacher-password').value,
       }),
     });
-    event.currentTarget.reset();
+    form.reset();
     availableTeachers.push(teacher);
     availableTeachers.sort((a, b) => a.full_name.localeCompare(b.full_name));
     renderTeacherOptions();
