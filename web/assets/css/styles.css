@@ -152,13 +152,14 @@ input:focus, select:focus { outline: 3px solid #b9e4e9; outline-offset: 1px; bor
 .panel { padding: 1.35rem; border: 1px solid #e0ebed; border-radius: 1rem; background: #fff; box-shadow: 0 8px 25px #244e5507; }
 .panel h2 { margin: 0 0 1rem; color: #23454c; font-size: 1.2rem; }
 .panel h3 { margin: 0 0 .8rem; color: #31545b; font-size: 1rem; }
-.admin-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+.admin-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 1rem; margin-bottom: 1rem; }
 .class-list-panel { grid-column: 1 / -1; }
 .class-list { display: grid; gap: .7rem; }
 .teacher-roster { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #edf2f3; }
 .teacher-roster h3 { margin: 0 0 .55rem; font-size: .95rem; }
 .teacher-list { display: grid; gap: .45rem; }
-.teacher-roster-row { display: flex; justify-content: space-between; gap: 1rem; padding: .55rem .65rem; border: 1px solid #e8eff0; border-radius: .65rem; background: #fcfefe; }
+.teacher-roster-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: .8rem; padding: .55rem .65rem; border: 1px solid #e8eff0; border-radius: .65rem; background: #fcfefe; }
+.teacher-roster-row > * { min-width: 0; overflow-wrap: anywhere; }
 .teacher-roster-row span { color: #71878c; font-size: .82rem; }
 .class-assignment { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(180px, 1.2fr) auto; align-items: center; gap: .7rem; padding: .65rem 0; border-top: 1px solid #edf2f3; }
 .class-assignment strong { color: #31545b; }
@@ -193,6 +194,13 @@ input:focus, select:focus { outline: 3px solid #b9e4e9; outline-offset: 1px; bor
 .inline-form { display: flex; align-items: end; gap: .7rem; max-width: 600px; padding: 1rem 0 1.3rem; }
 .inline-form > div { display: grid; flex: 1; gap: .4rem; }
 .management-columns { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 1.2rem; }
+.daily-summary { margin: .9rem 0 1rem; padding: .8rem; border: 1px solid #e2eef0; border-radius: .75rem; background: #f8fcfc; }
+.daily-summary-heading { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; margin-bottom: .65rem; }
+.daily-summary-heading span { color: #71878c; font-size: .8rem; text-align: right; }
+.daily-summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+.daily-stat { display: grid; gap: .2rem; min-width: 0; padding: .6rem .65rem; border: 1px solid #e8eff0; border-radius: .6rem; background: #fff; }
+.daily-stat span { color: #71878c; font-size: .76rem; }
+.daily-stat strong { color: #24545d; font-size: 1.25rem; }
 .student-list, .attendance-list { display: grid; gap: .55rem; }
 .student-row, .attendance-row { display: grid; align-items: center; gap: .55rem; padding: .7rem; border: 1px solid #e8eff0; border-radius: .75rem; background: #fcfefe; }
 .student-row { grid-template-columns: minmax(110px, 1fr) minmax(75px, .55fr) auto auto auto; }
@@ -235,6 +243,8 @@ input:focus, select:focus { outline: 3px solid #b9e4e9; outline-offset: 1px; bor
   .admin-grid, .management-columns, .password-panel { grid-template-columns: 1fr; }
   .class-list-panel { grid-column: auto; }
   .workspace-controls { grid-template-columns: 1fr; }
+  .daily-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .teacher-roster-row { grid-template-columns: 1fr; gap: .25rem; }
   .schedule-form { grid-template-columns: 1fr; }
   .schedule-rule { align-items: start; flex-direction: column; }
   .workspace-controls > .button { width: 100%; }

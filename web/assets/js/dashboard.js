@@ -529,7 +529,25 @@ async function saveSchedule(event) {
   } catch (error) { showMessage(error.message, 'error'); }
 }
 
+function renderDailySummary(records) {
+  const counts = { present: 0, late: 0, absent: 0, excused: 0, unmarked: 0 };
+  for (const record of records) {
+    if (Object.hasOwn(counts, record.status)) counts[record.status] += 1;
+  }
+
+  document.querySelector('#daily-summary-date').textContent = attendanceDateInput.value
+    ? new Date(`${attendanceDateInput.value}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
+    : '';
+  document.querySelector('#daily-present-count').textContent = String(counts.present);
+  document.querySelector('#daily-late-count').textContent = String(counts.late);
+  document.querySelector('#daily-absent-count').textContent = String(counts.absent);
+  document.querySelector('#daily-excused-count').textContent = String(counts.excused);
+  document.querySelector('#daily-unmarked-count').textContent = String(counts.unmarked);
+  document.querySelector('#daily-total-count').textContent = String(records.length);
+}
+
 function renderAttendance(records) {
+  renderDailySummary(records);
   const attendanceList = document.querySelector('#attendance-list');
   attendanceList.replaceChildren();
   if (records.length === 0) {
@@ -574,7 +592,7 @@ function renderAttendance(records) {
           body: JSON.stringify({ attendance_date: attendanceDateInput.value, status: select.value }),
         });
         showMessage(`Attendance saved for ${record.full_name}.`, 'success');
-        await Promise.all([loadAttendanceSummary(), loadMarkedDays()]);
+        await Promise.all([loadAttendance(), loadAttendanceSummary(), loadMarkedDays()]);
       } catch (error) {
         showMessage(error.message, 'error');
       }
