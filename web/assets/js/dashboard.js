@@ -110,8 +110,7 @@ function renderClassAssignments() {
   }
 }
 
-async function loadClasses(preferredClassId = null) {
-  availableClasses = await api('/api/classes');
+function renderClassOptions(preferredClassId = null) {
   const previousId = (preferredClassId ?? Number(classSelect.value)) || null;
 
   classSelect.replaceChildren();
@@ -124,12 +123,42 @@ async function loadClasses(preferredClassId = null) {
   const selected = availableClasses.find((schoolClass) => schoolClass.id === previousId);
   classSelect.value = selected ? String(selected.id) : '';
   if (!selected && availableClasses.length === 1) classSelect.value = String(availableClasses[0].id);
+}
+
+async function loadClasses(preferredClassId = null) {
+  availableClasses = await api('/api/classes');
+  renderClassOptions(preferredClassId);
   await loadSelectedClass();
+}
+
+function renderTeacherOptions() {
+  fillTeacherOptions(document.querySelector('#class-teacher'));
+}
+
+function renderTeacherList() {
+  const teacherList = document.querySelector('#teacher-list');
+  teacherList.replaceChildren();
+  if (availableTeachers.length === 0) {
+    teacherList.textContent = 'No teachers yet. Create the first teacher account above.';
+    return;
+  }
+
+  for (const teacher of availableTeachers) {
+    const row = document.createElement('div');
+    row.className = 'teacher-roster-row';
+    const name = document.createElement('strong');
+    name.textContent = teacher.full_name;
+    const username = document.createElement('span');
+    username.textContent = teacher.username;
+    row.append(name, username);
+    teacherList.append(row);
+  }
 }
 
 async function loadTeachers() {
   availableTeachers = await api('/api/teachers');
-  fillTeacherOptions(document.querySelector('#class-teacher'));
+  renderTeacherOptions();
+  renderTeacherList();
   renderClassAssignments();
 }
 
@@ -272,7 +301,7 @@ async function startQrScanner() {
       addOption(cameraChoice, camera.deviceId, camera.label || `Camera ${index + 1}`);
     }
     cameraChoiceGroup.hidden = cameras.length < 2;
-    const preferred = cameras.find((camera) => /logitech/i.test(camera.label)) || cameras.find((camera) => camera.deviceId === activeId);
+    const preferred = cameras.find((camera) => camera.deviceId === activeId) || cameras[0];
     if (preferred) {
       cameraChoice.value = preferred.deviceId;
       if (preferred.deviceId && preferred.deviceId !== activeId) await switchCamera(preferred.deviceId);
@@ -288,7 +317,7 @@ async function startQrScanner() {
     stopQrScanner(error.name === 'NotAllowedError'
       ? 'Camera permission was blocked. Allow camera access in the browser, then try again.'
       : error.name === 'NotFoundError'
-        ? 'No webcam was found. Check that the Logitech camera is plugged in.'
+        ? 'No camera was found. Check that it is plugged in or connected.'
         : 'Could not start the webcam. Check that another app is not using it.');
   }
 }
@@ -596,8 +625,11 @@ async function createClass(event) {
       }),
     });
     event.currentTarget.reset();
+    availableClasses.push(schoolClass);
+    availableClasses.sort((a, b) => a.name.localeCompare(b.name));
+    renderClassOptions(schoolClass.id);
     showMessage(`${schoolClass.name} was created.`, 'success');
-    await loadClasses(schoolClass.id);
+    await loadSelectedClass();
   } catch (error) {
     showMessage(error.message, 'error');
   }
@@ -615,8 +647,12 @@ async function createTeacher(event) {
       }),
     });
     event.currentTarget.reset();
+    availableTeachers.push(teacher);
+    availableTeachers.sort((a, b) => a.full_name.localeCompare(b.full_name));
+    renderTeacherOptions();
+    renderTeacherList();
+    renderClassAssignments();
     showMessage(`Teacher account for ${teacher.full_name} created. Assign a class and share the sign-in details privately.`, 'success');
-    await loadTeachers();
   } catch (error) {
     showMessage(error.message, 'error');
   }
