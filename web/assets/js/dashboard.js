@@ -16,6 +16,7 @@ const scannerVideo = document.querySelector('#qr-video');
 const scannerCanvas = document.querySelector('#qr-canvas');
 const scannerContext = scannerCanvas.getContext('2d', { willReadFrequently: true });
 const scanFeedback = document.querySelector('#scan-feedback');
+const studentGenderInput = document.querySelector('#student-gender');
 
 let currentAccount = null;
 let availableClasses = [];
@@ -357,6 +358,14 @@ function renderStudentList(students) {
     code.className = 'student-code';
     code.textContent = student.student_code;
 
+    const gender = document.createElement('select');
+    gender.className = 'student-gender';
+    gender.setAttribute('aria-label', 'Group for ' + student.full_name);
+    addOption(gender, '', 'Choose group');
+    addOption(gender, 'boy', 'Boy');
+    addOption(gender, 'girl', 'Girl');
+    gender.value = student.gender_category || '';
+
     const qrDownload = document.createElement('a');
     qrDownload.className = 'button button-light button-small qr-download';
     qrDownload.href = `/api/students/${student.id}/qr.png`;
@@ -379,7 +388,7 @@ function renderStudentList(students) {
     save.type = 'submit';
     save.textContent = 'Save';
 
-    row.append(name, code);
+    row.append(name, code, gender);
     if (student.is_active) row.append(qrDownload);
     row.append(controls, save);
     row.addEventListener('submit', async (event) => {
@@ -387,7 +396,7 @@ function renderStudentList(students) {
       try {
         await api(`/api/students/${student.id}`, {
           method: 'PATCH',
-          body: JSON.stringify({ full_name: name.value.trim(), is_active: active.checked }),
+          body: JSON.stringify({ full_name: name.value.trim(), gender_category: gender.value || null, is_active: active.checked }),
         });
         showMessage(`Saved changes for ${name.value.trim()}.`, 'success');
         await loadAttendance();
@@ -538,7 +547,11 @@ function renderDailySummary(records) {
   document.querySelector('#daily-summary-date').textContent = attendanceDateInput.value
     ? new Date(`${attendanceDateInput.value}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
     : '';
+  const presentBoys = records.filter((record) => record.status === 'present' && record.gender_category === 'boy').length;
+  const presentGirls = records.filter((record) => record.status === 'present' && record.gender_category === 'girl').length;
   document.querySelector('#daily-present-count').textContent = String(counts.present);
+  document.querySelector('#daily-present-boys-count').textContent = String(presentBoys);
+  document.querySelector('#daily-present-girls-count').textContent = String(presentGirls);
   document.querySelector('#daily-late-count').textContent = String(counts.late);
   document.querySelector('#daily-absent-count').textContent = String(counts.absent);
   document.querySelector('#daily-excused-count').textContent = String(counts.excused);
@@ -686,9 +699,10 @@ async function createStudent(event) {
   try {
     const student = await api(`/api/classes/${classId}/students`, {
       method: 'POST',
-      body: JSON.stringify({ full_name: nameInput.value.trim() }),
+      body: JSON.stringify({ full_name: nameInput.value.trim(), gender_category: studentGenderInput.value }),
     });
     nameInput.value = '';
+    studentGenderInput.value = '';
     showMessage(`${student.full_name} was added. Student code: ${student.student_code}.`, 'success');
     await Promise.all([loadStudents(), loadAttendance(), loadAttendanceSummary(), loadMarkedDays()]);
   } catch (error) {
