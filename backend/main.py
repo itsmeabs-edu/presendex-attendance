@@ -13,7 +13,7 @@ import qrcode
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, inspect, or_, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.middleware.sessions import SessionMiddleware
@@ -74,6 +74,10 @@ app.mount("/assets", StaticFiles(directory=WEB_ROOT / "assets"), name="assets")
 def create_database_tables() -> None:
     """Create missing prototype tables when the local app starts."""
     Base.metadata.create_all(bind=engine)
+    student_columns = {column['name'] for column in inspect(engine).get_columns('students')}
+    if 'gender_category' not in student_columns:
+        with engine.begin() as connection:
+            connection.execute(text('ALTER TABLE students ADD COLUMN gender_category VARCHAR(20)'))
 
 
 def account_summary(account: Account) -> dict[str, object]:
@@ -100,6 +104,7 @@ def student_summary(student: Student) -> dict[str, object]:
         "id": student.id,
         "student_code": student.student_code,
         "full_name": student.full_name,
+        "gender_category": student.gender_category,
         "class_id": student.class_id,
         "is_active": student.is_active,
     }
@@ -417,6 +422,7 @@ def create_student(
     student = Student(
         student_code=secrets.token_hex(6).upper(),
         full_name=payload.full_name.strip(),
+        gender_category=payload.gender_category,
         class_id=class_id,
     )
     db.add(student)
@@ -440,6 +446,8 @@ def update_student(
     changes = payload.model_dump(exclude_unset=True)
     if "full_name" in changes and changes["full_name"] is not None:
         student.full_name = changes["full_name"].strip()
+    if "gender_category" in changes and changes["gender_category"] is not None:
+        student.gender_category = changes["gender_category"]
     if "is_active" in changes and changes["is_active"] is not None:
         student.is_active = changes["is_active"]
     db.commit()
@@ -617,6 +625,7 @@ def attendance_for_day(
             "student_id": student.id,
             "student_code": student.student_code,
             "full_name": student.full_name,
+            "gender_category": student.gender_category,
             "status": record.status if record else "unmarked",
             "checked_in_at": record.checked_in_at.isoformat() if record and record.checked_in_at else None,
         }
