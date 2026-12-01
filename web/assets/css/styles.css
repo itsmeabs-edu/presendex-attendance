@@ -130,7 +130,7 @@ button, input, select { font: inherit; }
 .muted { color: #698188; line-height: 1.65; }
 .stacked-form { display: grid; gap: .55rem; margin-top: 1.4rem; }
 .stacked-form label, .field-group label, .inline-form label { color: #31545b; font-size: .85rem; font-weight: 750; }
-.stacked-form input, .stacked-form select, .field-group input, .field-group select, .inline-form input, .student-row input, .attendance-row select {
+.stacked-form input, .stacked-form select, .field-group input, .field-group select, .inline-form input, .inline-form select, .student-row input, .student-row select, .attendance-row select {
   width: 100%; min-height: 2.85rem; padding: .7rem .8rem; border: 1px solid #cbdde0; border-radius: .7rem; color: #21444b; background: #fff;
 }
 input:focus, select:focus { outline: 3px solid #b9e4e9; outline-offset: 1px; border-color: #4cabb9; }
