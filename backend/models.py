@@ -46,6 +46,7 @@ class Student(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     student_code: Mapped[str] = mapped_column(String(24), unique=True, index=True)
     full_name: Mapped[str] = mapped_column(String(120))
+    gender_category: Mapped[str | None] = mapped_column(String(20), nullable=True)
     class_id: Mapped[int] = mapped_column(ForeignKey("classes.id", ondelete="RESTRICT"), index=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
