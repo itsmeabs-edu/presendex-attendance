@@ -90,6 +90,7 @@
           </section>
           <form id="student-form" class="inline-form">
             <div><label for="student-name">Add a student to this class</label><input id="student-name" minlength="2" maxlength="120" placeholder="Student's name" required></div>
+            <div><label for="student-gender">Group</label><select id="student-gender" required><option value="">Choose Boys or Girls</option><option value="boy">Boy</option><option value="girl">Girl</option></select></div>
             <button class="button button-primary" type="submit">Add student</button>
           </form>
           <div class="management-columns">
@@ -99,6 +100,8 @@
                 <div class="daily-summary-heading"><strong>Selected day overview</strong><span id="daily-summary-date"></span></div>
                 <div class="daily-summary-grid">
                   <div class="daily-stat"><span>Present</span><strong id="daily-present-count">0</strong></div>
+                  <div class="daily-stat"><span>Present boys</span><strong id="daily-present-boys-count">0</strong></div>
+                  <div class="daily-stat"><span>Present girls</span><strong id="daily-present-girls-count">0</strong></div>
                   <div class="daily-stat"><span>Late</span><strong id="daily-late-count">0</strong></div>
                   <div class="daily-stat"><span>Absent</span><strong id="daily-absent-count">0</strong></div>
                   <div class="daily-stat"><span>Excused</span><strong id="daily-excused-count">0</strong></div>
