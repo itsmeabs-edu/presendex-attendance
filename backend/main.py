@@ -749,13 +749,16 @@ def download_attendance_csv(
     writer = csv.writer(output)
     writer.writerow(["class", "student_code", "student_name", "attendance_date", "status", "checked_in_at_utc"])
     for student, record in db.execute(query).all():
+        report_status = record.status if record else "unmarked"
+        if report_status in {"late", "excused"}:
+            report_status = "present"
         writer.writerow(
             [
                 csv_value(school_class.name),
                 csv_value(student.student_code),
                 csv_value(student.full_name),
                 selected_date.isoformat(),
-                record.status if record else "unmarked",
+                report_status,
                 record.checked_in_at.isoformat() if record and record.checked_in_at else "",
             ]
         )
