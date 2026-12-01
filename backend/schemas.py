@@ -35,10 +35,12 @@ class ClassUpdateRequest(BaseModel):
 
 class StudentCreateRequest(BaseModel):
     full_name: str = Field(min_length=2, max_length=120, str_strip_whitespace=True)
+    gender_category: Literal["boy", "girl"]
 
 
 class StudentUpdateRequest(BaseModel):
     full_name: str | None = Field(default=None, min_length=2, max_length=120, str_strip_whitespace=True)
+    gender_category: Literal["boy", "girl"] | None = None
     is_active: bool | None = None
 
 
