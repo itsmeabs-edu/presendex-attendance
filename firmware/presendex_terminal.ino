@@ -4,6 +4,9 @@
 constexpr int SDA_PIN = 21;
 constexpr int SCL_PIN = 22;
 constexpr int BUZZER_PIN = 26;
+// The reported behavior matches a low-level-trigger buzzer module.
+constexpr uint8_t BUZZER_ON = LOW;
+constexpr uint8_t BUZZER_OFF = HIGH;
 constexpr unsigned long MESSAGE_MS = 6000;
 
 LiquidCrystal_I2C lcd(0x27, 16, 2);
@@ -21,16 +24,16 @@ void showHome() {
 }
 
 void beepOnce() {
-  digitalWrite(BUZZER_PIN, HIGH);
+  digitalWrite(BUZZER_PIN, BUZZER_ON);
   delay(160);
-  digitalWrite(BUZZER_PIN, LOW);
+  digitalWrite(BUZZER_PIN, BUZZER_OFF);
 }
 
 void beepError() {
   for (int i = 0; i < 5; i++) {
-    digitalWrite(BUZZER_PIN, HIGH);
+    digitalWrite(BUZZER_PIN, BUZZER_ON);
     delay(100);
-    digitalWrite(BUZZER_PIN, LOW);
+    digitalWrite(BUZZER_PIN, BUZZER_OFF);
     if (i < 4) delay(120);
   }
 }
@@ -85,8 +88,9 @@ void handleCommand(String line) {
 }
 
 void setup() {
+  digitalWrite(BUZZER_PIN, BUZZER_OFF);
   pinMode(BUZZER_PIN, OUTPUT);
-  digitalWrite(BUZZER_PIN, LOW);
+  digitalWrite(BUZZER_PIN, BUZZER_OFF);
 
   Wire.begin(SDA_PIN, SCL_PIN);
   lcd.init();
