@@ -38,9 +38,11 @@ void beepError() {
 void showError(String message) {
   lcd.clear();
   lcd.setCursor(0, 0);
-  lcd.print("Error");
-  lcd.setCursor(0, 1);
   lcd.print(message.substring(0, 16));
+  lcd.setCursor(0, 1);
+  if (message.length() > 16) {
+    lcd.print(message.substring(16, 32));
+  }
   beepError();
   showingMessage = true;
   messageExpiresAt = millis() + MESSAGE_MS;
