@@ -98,10 +98,10 @@ void setup() {
 void loop() {
   while (Serial.available()) {
     char character = static_cast<char>(Serial.read());
-    if (character == '\\n') {
+    if (character == '\n') {
       handleCommand(incomingLine);
       incomingLine = "";
-    } else if (character != '\\r' && incomingLine.length() < 96) {
+    } else if (character != '\r' && incomingLine.length() < 96) {
       incomingLine += character;
     }
   }
