@@ -187,12 +187,13 @@ function setEsp32Status(message, connected = false) {
 
 async function connectEsp32() {
   if (!('serial' in navigator)) {
-    setScanFeedback('USB serial needs Chrome or Edge on localhost.');
+    setScanFeedback('USB serial needs Chrome or Edge on localhost.', 'error');
     return;
   }
   try {
     esp32Port = await navigator.serial.requestPort();
     await esp32Port.open({ baudRate: 115200 });
+    await new Promise((resolve) => window.setTimeout(resolve, 1500));
     setEsp32Status('ESP32 connected by USB.', true);
     await sendEsp32Command('HOME');
   } catch (error) {
@@ -215,8 +216,8 @@ async function disconnectEsp32() {
 
 async function sendEsp32Command(command, message = '') {
   if (!esp32Port?.writable) return false;
-  const safeMessage = message.replace(/[|\\r\\n]/g, ' ').replace(/[^\\x20-\\x7E]/g, '').slice(0, 80);
-  const line = message ? `${command}|${safeMessage}\\n` : `${command}\\n`;
+  const safeMessage = message.replace(/[|\r\n]/g, ' ').replace(/[^\x20-\x7E]/g, '').slice(0, 80);
+  const line = message ? `${command}|${safeMessage}\n` : `${command}\n`;
   const writer = esp32Port.writable.getWriter();
   try {
     await writer.write(new TextEncoder().encode(line));
@@ -263,6 +264,7 @@ async function switchCamera(deviceId) {
     setScanFeedback('Camera changed. Hold a student QR in front of the lens.');
   } catch (error) {
     cameraChoice.value = previousStream.getVideoTracks()[0]?.getSettings().deviceId || '';
+    await sendEsp32Command('ERROR', 'Camera switch error');
     setScanFeedback('Could not switch cameras. The current camera is still running.', 'error');
   }
 }
@@ -312,27 +314,12 @@ async function handleStudentScan(studentCode) {
   }
 
   setScanFeedback('Checking the student…');
+  let result;
   try {
-    const result = await api(`/api/classes/${classId}/check-in`, {
+    result = await api(`/api/classes/${classId}/check-in`, {
       method: 'POST',
       body: JSON.stringify({ student_code: studentCode }),
     });
-    attendanceDateInput.value = localDateString();
-    const statusLabel = result.status.charAt(0).toUpperCase() + result.status.slice(1);
-    let deviceCommand;
-    if (result.already_recorded) {
-      deviceCommand = 'DUP';
-      const sent = await sendEsp32Command(deviceCommand);
-      setScanFeedback(sent ? 'Already Marked.' : 'Already marked. ESP32 is not connected.', 'notice');
-    } else {
-      deviceCommand = result.status === 'late' ? 'LATE' : 'PRESENT';
-      const sent = await sendEsp32Command(deviceCommand, result.full_name);
-      const recordedLabel = result.status === 'late' ? 'Marked Late' : 'Marked Present';
-      setScanFeedback(sent ? `${result.full_name} · ${recordedLabel}.` : `${recordedLabel}; ESP32 is not connected.`, result.status);
-    }
-    await Promise.all([loadAttendance(), loadAttendanceSummary(), loadMarkedDays(), loadSchedules()]);
-    updateReportLink();
-    showMessage(`${statusLabel}: ${result.full_name}.`, result.status === 'late' ? 'error' : 'success');
   } catch (error) {
     const detail = error.message.toLowerCase();
     const deviceMessage = detail.includes('not found in this class')
@@ -342,19 +329,43 @@ async function handleStudentScan(studentCode) {
         : 'Check-in error';
     const sent = await sendEsp32Command('ERROR', deviceMessage);
     setScanFeedback(sent ? error.message : `${error.message} ESP32 is not connected.`, 'error');
+    return;
+  }
+
+  attendanceDateInput.value = localDateString();
+  const statusLabel = result.status.charAt(0).toUpperCase() + result.status.slice(1);
+  if (result.already_recorded) {
+    const sent = await sendEsp32Command('DUP');
+    setScanFeedback(sent ? 'Already Marked.' : 'Already marked. ESP32 is not connected.', 'notice');
+  } else {
+    const deviceCommand = result.status === 'late' ? 'LATE' : 'PRESENT';
+    const sent = await sendEsp32Command(deviceCommand, result.full_name);
+    const recordedLabel = result.status === 'late' ? 'Marked Late' : 'Marked Present';
+    setScanFeedback(sent ? `${result.full_name} · ${recordedLabel}.` : `${recordedLabel}; ESP32 is not connected.`, result.status);
+  }
+
+  try {
+    await Promise.all([loadAttendance(), loadAttendanceSummary(), loadMarkedDays(), loadSchedules()]);
+    updateReportLink();
+    showMessage(`${statusLabel}: ${result.full_name}.`, result.status === 'late' ? 'error' : 'success');
+  } catch (error) {
+    showMessage(`Attendance was recorded, but the dashboard could not refresh: ${error.message}`, 'error');
   }
 }
 
 async function startQrScanner() {
   if (!currentClassId()) {
+    await sendEsp32Command('ERROR', 'Choose a class');
     setScanFeedback('Choose a class before starting the camera.', 'error');
     return;
   }
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+    await sendEsp32Command('ERROR', 'Camera needs localhost');
     setScanFeedback('Camera access needs localhost on this laptop or a secure HTTPS site.', 'error');
     return;
   }
   if (typeof window.jsQR !== 'function') {
+    await sendEsp32Command('ERROR', 'QR reader unavailable');
     setScanFeedback('The QR reader did not load. Refresh PresenDex and try again.', 'error');
     return;
   }
@@ -387,6 +398,12 @@ async function startQrScanner() {
     setScanFeedback('Camera is ready. Hold a student QR in front of it.');
     scanFrameId = requestAnimationFrame(scanQrFrame);
   } catch (error) {
+    const message = error.name === 'NotAllowedError'
+      ? 'Camera permission blocked'
+      : error.name === 'NotFoundError'
+        ? 'No camera found'
+        : 'Camera start error';
+    await sendEsp32Command('ERROR', message);
     stopQrScanner(error.name === 'NotAllowedError'
       ? 'Camera permission was blocked. Allow camera access in the browser, then try again.'
       : error.name === 'NotFoundError'
