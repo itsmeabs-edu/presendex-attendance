@@ -14,6 +14,7 @@ PresenDex is a school attendance project with separate admin and teacher workspa
 - Downloadable QR images for active students, containing only their student code.
 - Class attendance summaries, marked-day navigation, configurable school/class start times, and present/late attendance from browser webcam QR scans.
 - Browser QR scanning runs on the teacher's laptop; only the decoded student code is sent to PresenDex.
+- An ESP32 terminal connects to the laptop over USB serial and shows check-in results on a 16×2 I²C LCD with buzzer feedback.
 - SQLite database stored locally on the computer running PresenDex.
 
 ## Project layout
@@ -27,7 +28,8 @@ PresenDex is a school attendance project with separate admin and teacher workspa
 - `web/login.html`, `web/setup.html`, `web/dashboard.html` — sign-in, first admin setup, and school workspace.
 - `web/assets/css/styles.css` — shared page styles.
 - `web/assets/js/` — separate scripts for the homepage, login, setup, and dashboard.
-- `docs/DATABASE.md` — database and QR-code plan.
+- `docs/DATABASE.md` — database, QR-code, and terminal connection plan.
+- `firmware/presendex_terminal.ino` — ESP32 USB serial terminal firmware.
 
 ## Run locally on Fedora or Ubuntu 22.04
 
@@ -52,6 +54,12 @@ Open <http://127.0.0.1:8000>. On the first run, choose **Set up your school** an
 The local database, `presendex.db`, is created on startup and excluded from Git. Stop the app with `Ctrl+C`. Use made-up names and IDs during development; this prototype is not ready for real student records or public internet hosting.
 
 To get later code and page updates on the other computer, run `git pull` in its project folder. GitHub shares project files, not the local database.
+
+## ESP32 terminal
+
+Connect the ESP32 to the laptop with its USB cable. In the signed-in dashboard, select **Connect ESP32** and choose its serial port, then start the webcam scanner. The ESP32 firmware uses GPIO 21/22 for the LCD I²C connection and GPIO 26 for the buzzer. Install the Arduino `LiquidCrystal_I2C` library before uploading `firmware/presendex_terminal.ino`. Close Arduino Serial Monitor before connecting from the browser.
+
+Wi-Fi communication from the ESP32 is a future task. See [the terminal and QR-code plan](docs/DATABASE.md).
 
 ## Database and privacy
 

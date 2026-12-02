@@ -16,12 +16,16 @@ const scannerVideo = document.querySelector('#qr-video');
 const scannerCanvas = document.querySelector('#qr-canvas');
 const scannerContext = scannerCanvas.getContext('2d', { willReadFrequently: true });
 const scanFeedback = document.querySelector('#scan-feedback');
+const connectEsp32Button = document.querySelector('#connect-esp32');
+const disconnectEsp32Button = document.querySelector('#disconnect-esp32');
+const esp32Status = document.querySelector('#esp32-status');
 const studentGenderInput = document.querySelector('#student-gender');
 
 let currentAccount = null;
 let availableClasses = [];
 let availableTeachers = [];
 let cameraStream = null;
+let esp32Port = null;
 let scanFrameId = null;
 let scanPending = false;
 let lastFrameAt = 0;
@@ -173,6 +177,60 @@ function setScanFeedback(message, kind = '') {
   scanFeedback.className = `scanner-feedback ${kind}`.trim();
 }
 
+function setEsp32Status(message, connected = false) {
+  esp32Status.textContent = message;
+  connectEsp32Button.hidden = connected;
+  connectEsp32Button.disabled = connected;
+  disconnectEsp32Button.hidden = !connected;
+  disconnectEsp32Button.disabled = !connected;
+}
+
+async function connectEsp32() {
+  if (!('serial' in navigator)) {
+    setScanFeedback('USB serial needs Chrome or Edge on localhost.', 'error');
+    return;
+  }
+  try {
+    esp32Port = await navigator.serial.requestPort();
+    await esp32Port.open({ baudRate: 115200 });
+    await new Promise((resolve) => window.setTimeout(resolve, 1500));
+    setEsp32Status('ESP32 connected by USB.', true);
+    await sendEsp32Command('HOME');
+  } catch (error) {
+    esp32Port = null;
+    setEsp32Status('ESP32 is not connected.');
+    setScanFeedback(error.name === 'NotFoundError' ? 'No USB serial device was selected.' : 'Could not connect to the ESP32. Close Arduino Serial Monitor and try again.', 'error');
+  }
+}
+
+async function disconnectEsp32() {
+  if (!esp32Port) return;
+  try {
+    await esp32Port.close();
+  } catch {
+    // The USB device may already have been unplugged.
+  }
+  esp32Port = null;
+  setEsp32Status('ESP32 is not connected.');
+}
+
+async function sendEsp32Command(command, message = '') {
+  if (!esp32Port?.writable) return false;
+  const safeMessage = message.replace(/[|\r\n]/g, ' ').replace(/[^\x20-\x7E]/g, '').slice(0, 80);
+  const line = message ? `${command}|${safeMessage}\n` : `${command}\n`;
+  const writer = esp32Port.writable.getWriter();
+  try {
+    await writer.write(new TextEncoder().encode(line));
+    return true;
+  } catch {
+    setEsp32Status('ESP32 USB connection was lost.');
+    esp32Port = null;
+    return false;
+  } finally {
+    writer.releaseLock();
+  }
+}
+
 function stopCameraTracks(stream) {
   if (stream) stream.getTracks().forEach((track) => track.stop());
 }
@@ -206,6 +264,7 @@ async function switchCamera(deviceId) {
     setScanFeedback('Camera changed. Hold a student QR in front of the lens.');
   } catch (error) {
     cameraChoice.value = previousStream.getVideoTracks()[0]?.getSettings().deviceId || '';
+    await sendEsp32Command('ERROR', 'Camera switch error');
     setScanFeedback('Could not switch cameras. The current camera is still running.', 'error');
   }
 }
@@ -243,46 +302,70 @@ function scanQrFrame(timestamp) {
 
 async function handleStudentScan(studentCode) {
   if (!/^[0-9A-F]{12}$/.test(studentCode)) {
-    setScanFeedback('That QR is not a PresenDex student code.', 'error');
+    const sent = await sendEsp32Command('ERROR', 'Invalid QR code');
+    setScanFeedback(sent ? 'That QR is not a PresenDex student code.' : 'Invalid QR code. ESP32 is not connected.', 'error');
     return;
   }
   const classId = currentClassId();
   if (!classId) {
-    setScanFeedback('Choose a class before scanning.', 'error');
+    const sent = await sendEsp32Command('ERROR', 'Choose a class');
+    setScanFeedback(sent ? 'Choose a class before scanning.' : 'Choose a class. ESP32 is not connected.', 'error');
     return;
   }
 
   setScanFeedback('Checking the student…');
+  let result;
   try {
-    const result = await api(`/api/classes/${classId}/check-in`, {
+    result = await api(`/api/classes/${classId}/check-in`, {
       method: 'POST',
       body: JSON.stringify({ student_code: studentCode }),
     });
-    attendanceDateInput.value = localDateString();
-    const statusLabel = result.status.charAt(0).toUpperCase() + result.status.slice(1);
-    if (result.already_recorded) {
-      setScanFeedback(`${result.full_name} is already marked ${result.status} today.`, 'notice');
-    } else {
-      setScanFeedback(`${result.full_name} marked ${result.status}.`, result.status);
-    }
+  } catch (error) {
+    const detail = error.message.toLowerCase();
+    const deviceMessage = detail.includes('not found in this class')
+      ? 'Wrong class or invalid QR'
+      : detail.includes('sign in')
+        ? 'Sign in again'
+        : 'Check-in error';
+    const sent = await sendEsp32Command('ERROR', deviceMessage);
+    setScanFeedback(sent ? error.message : `${error.message} ESP32 is not connected.`, 'error');
+    return;
+  }
+
+  attendanceDateInput.value = localDateString();
+  const statusLabel = result.status.charAt(0).toUpperCase() + result.status.slice(1);
+  if (result.already_recorded) {
+    const sent = await sendEsp32Command('DUP');
+    setScanFeedback(sent ? 'Already Marked.' : 'Already marked. ESP32 is not connected.', 'notice');
+  } else {
+    const deviceCommand = result.status === 'late' ? 'LATE' : 'PRESENT';
+    const sent = await sendEsp32Command(deviceCommand, result.full_name);
+    const recordedLabel = result.status === 'late' ? 'Marked Late' : 'Marked Present';
+    setScanFeedback(sent ? `${result.full_name} · ${recordedLabel}.` : `${recordedLabel}; ESP32 is not connected.`, result.status);
+  }
+
+  try {
     await Promise.all([loadAttendance(), loadAttendanceSummary(), loadMarkedDays(), loadSchedules()]);
     updateReportLink();
     showMessage(`${statusLabel}: ${result.full_name}.`, result.status === 'late' ? 'error' : 'success');
   } catch (error) {
-    setScanFeedback(error.message, 'error');
+    showMessage(`Attendance was recorded, but the dashboard could not refresh: ${error.message}`, 'error');
   }
 }
 
 async function startQrScanner() {
   if (!currentClassId()) {
+    await sendEsp32Command('ERROR', 'Choose a class');
     setScanFeedback('Choose a class before starting the camera.', 'error');
     return;
   }
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+    await sendEsp32Command('ERROR', 'Camera needs localhost');
     setScanFeedback('Camera access needs localhost on this laptop or a secure HTTPS site.', 'error');
     return;
   }
   if (typeof window.jsQR !== 'function') {
+    await sendEsp32Command('ERROR', 'QR reader unavailable');
     setScanFeedback('The QR reader did not load. Refresh PresenDex and try again.', 'error');
     return;
   }
@@ -315,6 +398,12 @@ async function startQrScanner() {
     setScanFeedback('Camera is ready. Hold a student QR in front of it.');
     scanFrameId = requestAnimationFrame(scanQrFrame);
   } catch (error) {
+    const message = error.name === 'NotAllowedError'
+      ? 'Camera permission blocked'
+      : error.name === 'NotFoundError'
+        ? 'No camera found'
+        : 'Camera start error';
+    await sendEsp32Command('ERROR', message);
     stopQrScanner(error.name === 'NotAllowedError'
       ? 'Camera permission was blocked. Allow camera access in the browser, then try again.'
       : error.name === 'NotFoundError'
@@ -785,6 +874,8 @@ document.querySelector('#student-form').addEventListener('submit', createStudent
 document.querySelector('#password-form').addEventListener('submit', changePassword);
 document.querySelector('#load-attendance').addEventListener('click', () => loadAttendance().catch((error) => showMessage(error.message, 'error')));
 scheduleForm.addEventListener('submit', saveSchedule);
+connectEsp32Button.addEventListener('click', connectEsp32);
+disconnectEsp32Button.addEventListener('click', disconnectEsp32);
 startCameraButton.addEventListener('click', startQrScanner);
 stopCameraButton.addEventListener('click', () => stopQrScanner('Camera stopped.'));
 cameraChoice.addEventListener('change', () => switchCamera(cameraChoice.value));

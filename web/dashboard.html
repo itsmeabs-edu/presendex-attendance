@@ -8,7 +8,7 @@
   <title>School dashboard · PresenDex</title>
   <link rel="stylesheet" href="/assets/css/styles.css?v=20261201-student-layout">
   <script src="/assets/vendor/jsQR.js" defer></script>
-  <script src="/assets/js/dashboard.js" defer></script>
+  <script src="/assets/js/dashboard.js?v=20261202-usb-terminal" defer></script>
 </head>
 <body class="dashboard-page">
   <header class="dashboard-header">
@@ -76,8 +76,11 @@
           </section>
           <section class="panel scanner-panel" id="scanner-panel">
             <div class="section-title-row"><div><p class="eyebrow">QR attendance</p><h3>Scan a student QR</h3></div></div>
-            <p class="small-note">Start the camera, then ask the student to hold their QR in front of it. The image stays on this laptop; PresenDex sends only the decoded student code.</p>
+            <p class="small-note">Start the camera, then ask the student to hold their QR in front of it. The image stays on this laptop; PresenDex sends only the decoded student code. Connect the ESP32 to this laptop with its USB cable, then select Connect ESP32.</p>
             <div class="scanner-controls">
+              <button id="connect-esp32" class="button button-secondary" type="button">Connect ESP32</button>
+              <button id="disconnect-esp32" class="button button-light" type="button" disabled hidden>Disconnect ESP32</button>
+              <span id="esp32-status" class="small-note" role="status" aria-live="polite">ESP32 is not connected.</span>
               <button id="start-camera" class="button button-primary" type="button">Start camera</button>
               <button id="stop-camera" class="button button-light" type="button" disabled hidden>Stop camera</button>
               <label id="camera-choice-group" class="field-group" for="camera-choice" hidden>Camera<select id="camera-choice"></select></label>
