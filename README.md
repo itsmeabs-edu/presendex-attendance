@@ -57,7 +57,7 @@ To get later code and page updates on the other computer, run `git pull` in its 
 
 ## ESP32 terminal
 
-Connect the ESP32 to the laptop with its USB cable. In the signed-in dashboard, select **Connect ESP32** and choose its serial port, then start the webcam scanner. The ESP32 firmware uses GPIO 21/22 for the LCD I²C connection and GPIO 27 for the buzzer. Install the Arduino `LiquidCrystal_I2C` library before uploading `firmware/presendex_terminal.ino`. Close Arduino Serial Monitor before connecting from the browser.
+Connect the ESP32 to the laptop with its USB cable. In the signed-in dashboard, select **Connect ESP32** and choose its serial port, then start the webcam scanner. The ESP32 firmware uses GPIO 21/22 for the LCD I²C connection and GPIO 26 for the buzzer. Install the Arduino `LiquidCrystal_I2C` library before uploading `firmware/presendex_terminal.ino`. Close Arduino Serial Monitor before connecting from the browser.
 
 Wi-Fi communication from the ESP32 is a future task. See [the terminal and QR-code plan](docs/DATABASE.md).
 
