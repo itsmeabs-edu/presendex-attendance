@@ -3,7 +3,7 @@
 
 constexpr int SDA_PIN = 21;
 constexpr int SCL_PIN = 22;
-constexpr int BUZZER_PIN = 27;
+constexpr int BUZZER_PIN = 26;
 constexpr unsigned long MESSAGE_MS = 6000;
 
 LiquidCrystal_I2C lcd(0x27, 16, 2);
