@@ -920,6 +920,14 @@ attendanceDateInput.addEventListener('change', () => {
   loadAttendance().catch((error) => showMessage(error.message, 'error'));
   loadSchedules().catch((error) => showMessage(error.message, 'error'));
 });
+
+window.setInterval(() => {
+  const attendanceList = document.querySelector('#attendance-list');
+  const userIsEditingAttendance = attendanceList.contains(document.activeElement);
+  if (document.visibilityState === 'visible' && currentClassId() && attendanceDateInput.value === localDateString() && !userIsEditingAttendance) {
+    loadAttendance().catch((error) => showMessage(error.message, 'error'));
+  }
+}, 15_000);
 syncScheduleScopeFields();
 attendanceDateInput.value = localDateString();
 

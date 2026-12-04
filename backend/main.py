@@ -118,11 +118,12 @@ def apply_daily_absences(now: datetime | None = None) -> int:
 
 
 def attendance_worker() -> None:
-    while not attendance_worker_stop.wait(30):
+    while not attendance_worker_stop.is_set():
         try:
             apply_daily_absences()
         except Exception:
             logger.exception("Automatic attendance cutoff failed")
+        attendance_worker_stop.wait(15)
 
 
 @app.on_event("shutdown")
@@ -690,7 +691,10 @@ def attendance_for_day(
     db: Session = Depends(get_db),
 ) -> list[dict[str, object]]:
     get_accessible_class(db, account, class_id)
-    selected_date = attendance_date or date.today()
+    school_now = datetime.now(SCHOOL_TIMEZONE)
+    selected_date = attendance_date or school_now.date()
+    if selected_date == school_now.date():
+        apply_daily_absences(school_now)
     query = (
         select(Student, AttendanceRecord)
         .outerjoin(
