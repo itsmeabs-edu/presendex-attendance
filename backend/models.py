@@ -74,6 +74,13 @@ class AttendanceRecord(Base):
     marked_by: Mapped[Account] = relationship()
 
 
+class SchoolSettings(Base):
+    __tablename__ = "school_settings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
+    school_end_time: Mapped[time | None] = mapped_column(Time, nullable=True)
+
+
 class AttendanceSchedule(Base):
     __tablename__ = "attendance_schedules"
     __table_args__ = (

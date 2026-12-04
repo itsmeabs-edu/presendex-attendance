@@ -167,6 +167,29 @@ async function loadTeachers() {
   renderClassAssignments();
 }
 
+async function loadSchoolSettings() {
+  const settings = await api('/api/school-settings');
+  document.querySelector('#school-end-time').value = settings.school_end_time || '';
+  document.querySelector('#school-timezone-note').textContent = settings.school_end_time
+    ? `Active students without attendance will be marked absent after ${settings.school_end_time} (${settings.timezone}).`
+    : `Choose a closing time to enable automatic absent marking. School timezone: ${settings.timezone}.`;
+}
+
+async function saveSchoolSettings(event) {
+  event.preventDefault();
+  const value = document.querySelector('#school-end-time').value || null;
+  try {
+    await api('/api/school-settings', {
+      method: 'PUT',
+      body: JSON.stringify({ school_end_time: value }),
+    });
+    await loadSchoolSettings();
+    showMessage(value ? 'School closing time saved.' : 'Automatic absent marking turned off.', 'success');
+  } catch (error) {
+    showMessage(error.message, 'error');
+  }
+}
+
 function currentClassId() {
   return Number(classSelect.value) || null;
 }
@@ -860,7 +883,7 @@ async function loadDashboard() {
   document.querySelector('#schedule-target-group').hidden = !isAdmin;
 
   try {
-    if (isAdmin) await loadTeachers();
+    if (isAdmin) await Promise.all([loadTeachers(), loadSchoolSettings()]);
     await loadClasses();
   } catch (error) {
     showMessage(error.message, 'error');
@@ -870,6 +893,7 @@ async function loadDashboard() {
 document.querySelector('#logout-button').addEventListener('click', signOut);
 document.querySelector('#class-form').addEventListener('submit', createClass);
 document.querySelector('#teacher-form').addEventListener('submit', createTeacher);
+document.querySelector('#school-settings-form').addEventListener('submit', saveSchoolSettings);
 document.querySelector('#student-form').addEventListener('submit', createStudent);
 document.querySelector('#password-form').addEventListener('submit', changePassword);
 document.querySelector('#load-attendance').addEventListener('click', () => loadAttendance().catch((error) => showMessage(error.message, 'error')));

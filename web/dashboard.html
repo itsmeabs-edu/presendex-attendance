@@ -48,6 +48,13 @@
           <p class="small-note">Teachers will be asked to change this password when they first sign in.</p>
           <div class="teacher-roster"><h3>Teachers</h3><div id="teacher-list" class="teacher-list"></div></div>
         </article>
+        <article class="panel"><p class="eyebrow">Attendance settings</p><h2>School closing time</h2>
+          <form id="school-settings-form" class="stacked-form">
+            <label for="school-end-time">End of school day</label><input id="school-end-time" type="time">
+            <button class="button button-primary" type="submit">Save closing time</button>
+          </form>
+          <p class="small-note" id="school-timezone-note">Active students without attendance will be marked absent after closing time.</p>
+        </article>
         <article class="panel class-list-panel"><p class="eyebrow">Your school</p><h2>Classes and class teachers</h2><div id="class-list" class="class-list"></div></article>
       </section>
 

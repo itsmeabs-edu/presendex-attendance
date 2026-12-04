@@ -1,12 +1,15 @@
 """Web pages and role-protected API routes for the PresenDex prototype."""
 
 import csv
+import logging
 import os
 import re
 import secrets
+import threading
 from datetime import date, datetime, time, timezone
 from io import BytesIO, StringIO
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import qrcode
 
@@ -18,8 +21,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.middleware.sessions import SessionMiddleware
 
-from .database import Base, engine, get_db
-from .models import Account, AttendanceRecord, AttendanceSchedule, SchoolClass, Student
+from .database import Base, SessionLocal, engine, get_db
+from .models import Account, AttendanceRecord, AttendanceSchedule, SchoolClass, SchoolSettings, Student
 from .schemas import (
     AdminSetupRequest,
     AttendanceScheduleUpdateRequest,
@@ -31,6 +34,7 @@ from .schemas import (
     StudentCheckInRequest,
     StudentCreateRequest,
     StudentUpdateRequest,
+    SchoolSettingsUpdateRequest,
     TeacherCreateRequest,
 )
 from .security import (
@@ -47,6 +51,9 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 WEB_ROOT = PROJECT_ROOT / "web"
 APP_ENV = os.environ.get("PRESENDEX_ENV", "development").lower()
 SESSION_SECRET = os.environ.get("PRESENDEX_SESSION_SECRET")
+SCHOOL_TIMEZONE = ZoneInfo(os.environ.get("PRESENDEX_TIMEZONE", "Asia/Kolkata"))
+attendance_worker_stop = threading.Event()
+logger = logging.getLogger(__name__)
 
 if APP_ENV == "production" and not SESSION_SECRET:
     raise RuntimeError("PRESENDEX_SESSION_SECRET must be set before production startup.")
@@ -78,6 +85,49 @@ def create_database_tables() -> None:
     if 'gender_category' not in student_columns:
         with engine.begin() as connection:
             connection.execute(text('ALTER TABLE students ADD COLUMN gender_category VARCHAR(20)'))
+    attendance_worker_stop.clear()
+    threading.Thread(target=attendance_worker, daemon=True, name="presendex-attendance-cutoff").start()
+
+
+def apply_daily_absences(now: datetime | None = None) -> int:
+    """Mark active students absent after the configured school day ends."""
+    local_now = now.astimezone(SCHOOL_TIMEZONE) if now else datetime.now(SCHOOL_TIMEZONE)
+    db = SessionLocal()
+    try:
+        settings = db.get(SchoolSettings, 1)
+        if settings is None or settings.school_end_time is None or local_now.time().replace(tzinfo=None) < settings.school_end_time:
+            return 0
+        admin_id = db.scalar(select(Account.id).where(Account.role == "admin", Account.is_active.is_(True)).order_by(Account.id))
+        if admin_id is None:
+            return 0
+        existing_ids = select(AttendanceRecord.student_id).where(AttendanceRecord.attendance_date == local_now.date())
+        unmarked_students = db.scalars(
+            select(Student).where(Student.is_active.is_(True), ~Student.id.in_(existing_ids))
+        ).all()
+        for student in unmarked_students:
+            db.add(AttendanceRecord(
+                student_id=student.id,
+                attendance_date=local_now.date(),
+                status="absent",
+                marked_by_id=admin_id,
+            ))
+        db.commit()
+        return len(unmarked_students)
+    finally:
+        db.close()
+
+
+def attendance_worker() -> None:
+    while not attendance_worker_stop.wait(30):
+        try:
+            apply_daily_absences()
+        except Exception:
+            logger.exception("Automatic attendance cutoff failed")
+
+
+@app.on_event("shutdown")
+def stop_attendance_worker() -> None:
+    attendance_worker_stop.set()
 
 
 def account_summary(account: Account) -> dict[str, object]:
@@ -282,6 +332,38 @@ def list_teachers(
 ) -> list[dict[str, object]]:
     teachers = db.scalars(select(Account).where(Account.role == "teacher", Account.is_active.is_(True)).order_by(Account.full_name)).all()
     return [account_summary(teacher) for teacher in teachers]
+
+
+@app.get("/api/school-settings")
+def get_school_settings(
+    _: Account = Depends(get_active_account),
+    db: Session = Depends(get_db),
+) -> dict[str, str | None]:
+    settings = db.get(SchoolSettings, 1)
+    return {
+        "school_end_time": settings.school_end_time.strftime("%H:%M") if settings and settings.school_end_time else None,
+        "timezone": str(SCHOOL_TIMEZONE),
+    }
+
+
+@app.put("/api/school-settings")
+def update_school_settings(
+    payload: SchoolSettingsUpdateRequest,
+    _: Account = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict[str, str | None]:
+    settings = db.get(SchoolSettings, 1)
+    if settings is None:
+        settings = SchoolSettings(id=1, school_end_time=payload.school_end_time)
+        db.add(settings)
+    else:
+        settings.school_end_time = payload.school_end_time
+    db.commit()
+    apply_daily_absences()
+    return {
+        "school_end_time": settings.school_end_time.strftime("%H:%M") if settings.school_end_time else None,
+        "timezone": str(SCHOOL_TIMEZONE),
+    }
 
 
 @app.post("/api/teachers", status_code=201)

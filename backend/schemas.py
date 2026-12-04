@@ -54,6 +54,10 @@ class PasswordChangeRequest(BaseModel):
     new_password: str = Field(min_length=12, max_length=128)
 
 
+class SchoolSettingsUpdateRequest(BaseModel):
+    school_end_time: time | None
+
+
 class AttendanceScheduleUpdateRequest(BaseModel):
     class_id: int | None = None
     weekday: int | None = Field(default=None, ge=0, le=4)
