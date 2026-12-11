@@ -31,7 +31,7 @@ PresenDex is a school attendance project with separate admin and teacher workspa
 - `docs/DATABASE.md` — database, QR-code, and terminal connection plan.
 - `firmware/presendex_terminal.ino` — ESP32 USB serial terminal firmware.
 
-## Run locally on Fedora or Ubuntu 22.04
+## Run the project locally
 
 You need Python 3.10 or newer and Git. Clone the public repository once:
 
